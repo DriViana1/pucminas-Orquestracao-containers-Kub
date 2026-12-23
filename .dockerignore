@@ -1,0 +1,63 @@
+# Node
+node_modules/
+npm-debug.log
+yarn-error.log
+frontend/node_modules/
+frontend/build/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+*.egg-info/
+dist/
+build/
+*.egg
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Kubernetes
+k8s/
+
+# Tests
+tests/
+frontend/cypress/
+*.test.ts
+*.test.tsx
+*.test.py
+
+# Docs
+README.md
+requisitos.md
+trabalho-anterior.md
+REVISAO.md
+
+# Databases
+*.db
+*.sqlite
+db/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Misc
+*.log
+.env
+*.md
+start-backend.sh
+requirements-dev.txt
+requirements-freeze.txt

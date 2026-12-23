@@ -1,0 +1,47 @@
+namespace: guess-game
+
+backend:
+  image: adrianamsviana1/guess-backend:latest
+  replicas: 2
+  port: 5000
+  nodePort: 30500
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "256Mi"
+  hpa:
+    minReplicas: 2
+    maxReplicas: 5
+    cpuUtilization: 70
+
+frontend:
+  image: adrianamsviana1/guess-frontend:latest
+  replicas: 1
+  port: 80
+  nodePort: 30080
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "128Mi"
+
+postgres:
+  image: postgres:15-alpine
+  replicas: 1
+  port: 5432
+  storage: 1Gi
+  user: postgres
+  password: secretpass
+  db: postgres
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "256Mi"

@@ -1,153 +1,316 @@
-# Jogo de Adivinhação com Flask
+# Jogo de Adivinhação — Kubernetes (K3D)
+Instituição: PUC Minas - 2026
+Aluna: Adriana Maria Santos Viana (código de aluno: 1513674)
 
-Este é um simples jogo de adivinhação desenvolvido utilizando o framework Flask. O jogador deve adivinhar uma senha criada aleatoriamente, e o sistema fornecerá feedback sobre o número de letras corretas e suas respectivas posições.
+Jogo de adivinhação com Flask (backend) e React (frontend), deployado em Kubernetes.
 
-## Funcionalidades
+---
 
-- Criação de um novo jogo com uma senha fornecida pelo usuário.
-- Adivinhe a senha e receba feedback se as letras estão corretas e/ou em posições corretas.
-- As senhas são armazenadas  utilizando base64.
-- As adivinhações incorretas retornam uma mensagem com dicas.
-  
-## Requisitos
+## 📋 Sobre o Jogo
 
-- Python 3.8+ - 3.12
-- Flask
-- Um banco de dados local (ou um mecanismo de armazenamento configurado em `current_app.db`)
-- node 18.17.0
+O jogador cria uma senha secreta e outro jogador tenta adivinhar. O sistema fornece feedback sobre letras corretas e suas posições.
 
-## Instalação
+---
 
-1. Clone o repositório:
+## Descrição das escolhas de infraestrutura e implantação
 
-   ```bash
-   git clone https://github.com/fams/guess_game.git
-   cd guess-game
-   ```
+Para reimplementar a aplicação Guess Game utilizando os conceitos de Kubernetes, foi utilizado o **K3D** como ambiente de execução. O K3D permite executar cluster localmente utilizando container Docker.  
+Optou-se por organizar a implantação utilizando **Helm Charts**, com os arquivos de configuração e implantação concentrados no diretório `/k8s` do repositório. Essa organização facilita a manutenção do projeto e permite instalar ou atualizar os componentes da aplicação de forma padronizada.
 
-2. Crie um ambiente virtual e ative-o:
+Organização da aplicação
 
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate  # Linux/Mac
-   venv\Scripts\activate  # Windows
-   ```
+A aplicação foi dividida em três componentes principais:
+- **Frontend:** responsável pela interface com o usuário.
+- **Backend:** responsável pelo processamento das regras e pela comunicação com o banco de dados.
+- **PostgreSQL:** responsável pelo armazenamento das informações da aplicação.
 
-3. Instale as dependências:
+Cada componente possui seu próprio Deployment e Service, permitindo que sejam gerenciados e atualizados de forma independente.
 
-   ```bash
-   pip install -r requirements.txt
-   ```
+## Acesso à aplicação
 
-4. Configure o banco de dados com as variáveis de ambiente no arquivo start-backend.sh
-    1. Para sqlite
+Para disponibilizar a aplicação, foi utilizado o recurso **NodePort** no Service do Frontend.
 
-        ```bash
-            export FLASK_APP="run.py"
-            export FLASK_DB_TYPE="sqlite"            # Use SQLITE
-            export FLASK_DB_PATH="caminho/db.sqlite" # caminho do banco
-        ```
+Dessa forma, o acesso pode ser realizado diretamente pelo navegador, utilizando a porta 30080, sem a necessidade de instalar ou configurar um Ingress Controller.
 
-    2. Para Postgres
+Essa escolha atende ao requisito da atividade de permitir o acesso direto pela porta do Frontend e mantém a configuração mais simples para o ambiente local.
 
-        ```bash
-            export FLASK_APP="run.py"
-            export FLASK_DB_TYPE="postgres"       # Use postgres
-            export FLASK_DB_USER="postgres"       # Usuário do banco
-            export FLASK_DB_NAME="postgres"       # Nome do Banco
-            export FLASK_DB_PASSWORD="secretpass" # Senha do banco
-            export FLASK_DB_HOST="localhost"      # Hostname
-            export FLASK_DB_PORT="5432"           # Porta
-        ```
+O Backend utiliza um Service do tipo NodePort na porta 30500, o que permite tanto o acesso externo à API quanto a comunicação interna entre os componentes do cluster. O PostgreSQL utiliza um Service interno do tipo ClusterIP, acessível apenas dentro do cluster.
 
-    3. Para DynamoDB
+## Banco de dados e armazenamento
 
-        ```bash
-        export FLASK_APP="run.py"
-        export FLASK_DB_TYPE="dynamodb"       # Use postgres
-        export AWS_DEFAULT_REGION="us-east-1" # AWS region
-        export AWS_ACCESS_KEY_ID="FAKEACCESSKEY123456" 
-        export AWS_SECRET_ACCESS_KEY="FakeSecretAccessKey987654321"
-        export AWS_SESSION_TOKEN="FakeSessionTokenABCDEFGHIJKLMNOPQRSTUVXYZ1234567890"
-        ```
+Para o PostgreSQL, foi utilizado um Deployment com uma réplica e um Service para disponibilizar a conexão na porta 5432.
 
-5. Execute o backend
+Também foi configurado um **PersistentVolumeClaim (PVC)** para permitir o armazenamento persistente dos dados. Com isso, os dados não ficam vinculados apenas ao ciclo de vida do Pod, evitando que sejam perdidos sempre que o container precisar ser recriado.
 
-   ```bash
-   ./start-backend.sh &
-   ```
+As credenciais de acesso ao banco foram configuradas por meio de um Secret do Kubernetes, evitando deixar essas informações diretamente nos manifestos do Deployment.
 
-6. Cuidado! verifique se o seu linux está lendo o arquivo .sh com fim de linha do windows CRLF. Para verificar utilize o vim -b start-backend.sh
+## Disponibilidade e monitoramento dos componentes
 
-## Frontend
-No diretorio de frontend
+Configurados probes para acompanhar a condição dos containers e permitir que o Kubernetes identifique quando um componente está pronto para receber requisições ou apresenta algum problema.
 
-1. Instale o node com o nvm. Se não tiver o nvm instalado, siga o [tutorial](https://github.com/nvm-sh/nvm?tab=readme-ov-file#installing-and-updating)
+No Frontend, foram utilizadas verificações HTTP para validar a disponibilidade da aplicação. No PostgreSQL, foi utilizado o comando `pg_isready` para verificar se o banco está aceitando conexões.
 
-    ```bash
-    nvm install 18.17.0
-    nvm use 18.17.0
-    # Habilite o yarn
-    corepack enable
-    ```
+Também configurei `requests` e `limits` de CPU e memória nos containers, para definir os recursos mínimos esperados e limitar o consumo de recursos no cluster.
 
-2. Instale as dependências do node com o npm:
+## Escalabilidade do Backend
 
-    ```bash
-    npm install
-    ```
+Para atender ao requisito de escalabilidade, foi implementado um **Horizontal Pod Autoscaler (HPA)** para o Backend.
+A configuração permite que o Kubernetes ajuste automaticamente a quantidade de Pods do Backend de acordo com o consumo de CPU.
 
-3. Exporte a url onde está executando o backend e execute o backend.
+Foram definidas o mínimo de 2 réplicas e o máximo de 5, utilizando 70% de utilização média de CPU como referência para o escalonamento.
+Dessa forma, quando a demanda aumentar, o Kubernetes poderá aumentar a quantidade de instâncias do Backend. Quando o consumo diminuir, poderá reduzir a quantidade de réplicas, respeitando os limites definidos.
 
-   ```bash
-    export REACT_APP_BACKEND_URL=http://localhost:5000
-    yarn start
-   ```
+## Imagens Docker
 
-## Como Jogar
+As imagens utilizadas pela aplicação foram disponibilizadas no Docker Hub, conforme solicitado na atividade:
 
-### 1. Criar um novo jogo
+| Imagem | Tag |
+|---|---|
+| `adrianamsviana1/guess-backend` | `latest` |
+| `adrianamsviana1/guess-frontend` | `latest` |
+| `postgres` | `15-alpine` |
 
-Acesse a url do frontend http://localhost:3000
+Dessa maneira, a implantação pode ser realizada diretamente a partir das imagens publicadas, sem a necessidade de reconstruí-las durante a execução do projeto.
 
-Digite uma frase secreta
+## Implantação com Helm
 
-Envie
+Foi utilizado Helm Charts para organizar os recursos Kubernetes e facilitar a implantação da aplicação.
 
-Salve o game-id
+O script `deploy-helm.ps1` automatiza as principais etapas, incluindo a verificação das ferramentas necessárias, a criação do cluster K3D quando necessário, a configuração de acesso ao cluster e a instalação ou atualização da aplicação por meio do Helm.
+
+Também foram incluídas verificações para aguardar a disponibilidade dos componentes após a implantação.
+
+Essa abordagem torna o processo mais simples e reproduzível, reduzindo a necessidade de executar manualmente vários comandos para colocar a aplicação em funcionamento.
 
 
-### 2. Adivinhar a senha
+--
 
-Acesse a url do frontend http://localhost:3000
+## 🛠️ Pré-requisitos
 
-Vá para o endponint breaker
+Antes de executar, certifique-se de ter instalado:
 
-entre com o game_id que foi gerado pelo Creator
+- [K3D](https://k3d.io/)
+- [kubectl](https://kubernetes.io/docs/tasks/tools/)
+- [Docker]
+- [Helm](https://helm.sh/docs/intro/install/) *(opcional — apenas para deploy via Helm Chart)*
 
-Tente adivinhar
+---
 
-## Estrutura do Código
+## 🚀 Como Executar
 
-### Rotas:
+### 1. Clone o repositório
 
-- **`/create`**: Cria um novo jogo. Armazena a senha codificada em base64 e retorna um `game_id`.
-- **`/guess/<game_id>`**: Permite ao usuário adivinhar a senha. Compara a adivinhação com a senha armazenada e retorna o resultado.
+```bash
+git clone <URL_DO_REPOSITORIO>
+cd guess_game
+```
 
-### Classes Importantes:
+### 2. Execute o deploy
 
-- **`Guess`**: Classe responsável por gerenciar a lógica de comparação entre a senha e a tentativa do jogador.
-- **`WrongAttempt`**: Exceção personalizada que é levantada quando a tentativa está incorreta.
+Há duas opções. Ambos os scripts criam o cluster automaticamente se ele não existir.
 
+#### Opção A — Manifestos YAML (kubectl)
 
+```powershell
+cd k8s
+.\deploy.ps1
+```
 
-## Melhorias Futuras
+#### Opção B — Helm Chart
 
-- Implementar autenticação de usuário para salvar e carregar jogos.
-- Adicionar limite de tentativas.
-- Melhorar a interface de feedback para as tentativas de adivinhação.
+```powershell
+cd k8s
+.\deploy-helm.ps1
+```
 
-## Licença
+O script localiza o `helm` automaticamente, inclusive se instalado via `winget`.
 
-Este projeto está licenciado sob a [MIT License](LICENSE).
+### 3. Aguarde a conclusão
 
+O script aguarda todos os pods ficarem prontos e exibe o status final. Ao terminar, acesse:
+
+- **Frontend:** http://localhost:30080
+- **Backend:** http://localhost:30500
+
+Para confirmar que o backend está respondendo:
+
+```bash
+curl http://localhost:30500/health
+# Resposta esperada: {"status":"ok"}
+```
+
+---
+
+## 🎮 Como Jogar
+
+### Criar um jogo (Maker)
+
+1. Abra http://localhost:30080
+2. Clique em **Maker**
+3. Digite uma palavra secreta (exemplo: `kubernetes`)
+4. Clique em **Create Game**
+5. Copie o `game_id` gerado
+
+### Adivinhar a senha (Breaker)
+
+1. Clique em **Breaker**
+2. Cole o `game_id`
+3. Digite sua tentativa e clique em **Submit Guess**
+4. O sistema mostra quantas letras estão corretas e quantas estão na posição certa
+
+---
+
+## 🔍 Verificações
+
+```bash
+# Pods
+kubectl get pods -n guess-game
+
+# Serviços
+kubectl get svc -n guess-game
+
+# HPA (autoscaler do backend)
+kubectl get hpa -n guess-game
+
+# Logs do backend
+kubectl logs -l app=backend -n guess-game
+
+# Teste direto do backend
+curl http://localhost:30500/health
+# Resposta esperada: {"status":"ok"}
+```
+
+---
+
+## 🔧 Troubleshooting
+
+### kubectl não conecta ao cluster (Windows)
+
+O k3d no Windows registra o endereço `host.docker.internal` no kubeconfig, que pode não resolver corretamente. Os scripts de deploy corrigem isso automaticamente substituindo por `127.0.0.1`. Se precisar corrigir manualmente:
+
+```powershell
+$port = (docker ps --filter "name=k3d-guess-cluster-serverlb" --format "{{.Ports}}" |
+    Select-String '0\.0\.0\.0:(\d+)->6443' |
+    ForEach-Object { $_.Matches[0].Groups[1].Value })
+
+$cfg = Get-Content "$env:USERPROFILE\.kube\config" -Raw
+$cfg = $cfg -replace 'https://host\.docker\.internal:\d+', "https://127.0.0.1:$port"
+[System.IO.File]::WriteAllText("$env:USERPROFILE\.kube\config", $cfg)
+```
+
+### Pods não iniciam
+
+```bash
+kubectl describe pod <NOME_DO_POD> -n guess-game
+kubectl logs <NOME_DO_POD> -n guess-game
+```
+
+### Postgres com erro de volume
+
+```bash
+kubectl delete pvc postgres-pvc -n guess-game
+kubectl delete pod -l app=postgres -n guess-game
+```
+
+### Frontend não carrega
+
+```bash
+kubectl rollout restart deployment/frontend -n guess-game
+```
+
+---
+
+## 🗑️ Remover o ambiente
+
+```bash
+k3d cluster delete guess-cluster
+```
+
+Para remover apenas o Helm release (sem deletar o cluster):
+
+```bash
+helm uninstall guess-game -n guess-game
+```
+
+---
+
+## 📦 Componentes Kubernetes
+
+| Componente | Descrição |
+|---|---|
+| **Namespace** `guess-game` | Isola todos os recursos do projeto |
+| **Deployment** `backend` | Aplicação Flask com 2 réplicas iniciais |
+| **Deployment** `frontend` | Interface React servida via NGINX |
+| **Deployment** `postgres` | Banco de dados PostgreSQL 15 |
+| **Service** `backend` | NodePort 30500 — API acessível externamente |
+| **Service** `frontend` | NodePort 30080 — Interface web |
+| **Service** `postgres` | ClusterIP 5432 — Interno apenas |
+| **HPA** `backend-hpa` | Escala backend de 2 a 5 réplicas quando CPU > 70% |
+| **PVC** `postgres-pvc` | Volume persistente de 1Gi para o banco |
+| **ConfigMap** `backend-config` | Variáveis de ambiente do backend |
+| **Secret** `postgres-secret` | Credenciais do PostgreSQL |
+
+---
+
+## 📁 Estrutura do Projeto
+
+```
+guess_game/
+├── k8s/                           # Manifestos Kubernetes
+│   ├── namespace.yaml
+│   ├── postgres-secret.yaml
+│   ├── postgres-pvc.yaml
+│   ├── postgres-deployment.yaml
+│   ├── backend-configmap.yaml
+│   ├── backend-deployment.yaml
+│   ├── backend-hpa.yaml
+│   ├── frontend-deployment.yaml
+│   ├── deploy.ps1                 # Deploy via kubectl (Windows)
+│   ├── deploy.sh                  # Deploy via kubectl (Linux/macOS)
+│   ├── deploy-helm.ps1            # Deploy via Helm (Windows)
+│   └── helm/
+│       └── guess-game/            # Helm Chart
+│           ├── Chart.yaml
+│           ├── values.yaml        # Valores configuráveis
+│           └── templates/
+│               ├── namespace.yaml
+│               ├── postgres-secret.yaml
+│               ├── postgres-pvc.yaml
+│               ├── postgres-deployment.yaml
+│               ├── backend-configmap.yaml
+│               ├── backend-deployment.yaml
+│               ├── backend-hpa.yaml
+│               └── frontend-deployment.yaml
+├── frontend/                      # Código React
+├── guess/                         # Código Flask
+├── repository/                    # Camada de dados
+├── Dockerfile.backend
+├── Dockerfile.frontend
+├── requirements.txt
+└── README.md
+```
+
+---
+
+## 🎯 Arquitetura
+
+- **Frontend (React/NGINX):** Interface web na porta 30080
+- **Backend (Flask):** API REST na porta 30500, escala automaticamente via HPA
+- **PostgreSQL:** Banco de dados com volume persistente, acessível apenas internamente pelo cluster
+- **K3D:** Kubernetes local leve rodando dentro do Docker
+
+---
+
+## Considerações finais
+
+As implementações visam utilizar conceitos importantes do Kubernetes, como Deployments, Services, Secrets, PersistentVolumeClaims, probes, definição de recursos e escalabilidade automática com HPA vistos na disciplina.
+
+A proposta foi manter uma infraestrutura organizada, com componentes independentes e um processo de implantação que possa ser reproduzido por outra pessoa seguindo as instruções do README.
+
+Com isso, a aplicação pode ser executada no K3D e no Helm utilizando as imagens já publicadas no Docker Hub e acessada diretamente pela porta disponibilizada pelo Frontend.
+
+---
+
+## 📄 Licença
+
+MIT License

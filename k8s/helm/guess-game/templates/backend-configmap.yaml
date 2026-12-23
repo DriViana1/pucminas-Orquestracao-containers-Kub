@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: {{ .Values.namespace }}
+data:
+  FLASK_APP: "run.py"
+  FLASK_DB_TYPE: "postgres"
+  FLASK_DB_NAME: {{ .Values.postgres.db }}
+  FLASK_DB_USER: {{ .Values.postgres.user }}
+  FLASK_DB_HOST: "postgres"
+  FLASK_DB_PORT: {{ .Values.postgres.port | quote }}
