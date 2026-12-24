@@ -1,6 +1,8 @@
 # Jogo de Adivinhação — Kubernetes (K3D)
-Instituição: PUC Minas - 2026
-Aluna: Adriana Maria Santos Viana (código de aluno: 1513674)
+**Instituição:** PUC Minas - 2026
+**Aluna:** Adriana Maria Santos Viana (código de aluno: 1513674)
+
+---
 
 Jogo de adivinhação com Flask (backend) e React (frontend), deployado em Kubernetes.
 
@@ -91,7 +93,7 @@ Antes de executar, certifique-se de ter instalado:
 
 - [K3D](https://k3d.io/)
 - [kubectl](https://kubernetes.io/docs/tasks/tools/)
-- [Docker]
+- [Docker](https://www.docker.com/)
 - [Helm](https://helm.sh/docs/intro/install/) *(opcional — apenas para deploy via Helm Chart)*
 
 ---
