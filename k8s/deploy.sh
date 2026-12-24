@@ -47,6 +47,34 @@ else
 fi
 
 echo ""
+echo "🔧 Corrigindo kubeconfig..."
+KUBECONFIG_PATH="$HOME/.kube/config"
+NEW_CONFIG=$(k3d kubeconfig get guess-cluster 2>/dev/null)
+if [ -z "$NEW_CONFIG" ]; then
+    echo "❌ Não foi possível obter o kubeconfig do cluster."
+    exit 1
+fi
+echo "$NEW_CONFIG" | sed 's|https://host\.docker\.internal:\([0-9]*\)|https://127.0.0.1:\1|g' > "$KUBECONFIG_PATH"
+echo "✅ Kubeconfig corrigido"
+
+echo ""
+echo "⏳ Aguardando API do cluster responder..."
+READY=false
+for i in $(seq 1 30); do
+    if kubectl get nodes 2>/dev/null | grep -q "Ready"; then
+        READY=true
+        break
+    fi
+    sleep 5
+done
+
+if [ "$READY" = false ]; then
+    echo "❌ Cluster não respondeu a tempo."
+    exit 1
+fi
+echo "✅ Cluster pronto"
+
+echo ""
 echo "📦 Aplicando manifestos Kubernetes..."
 echo ""
 

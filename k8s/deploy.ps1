@@ -44,30 +44,34 @@ if (-not $clusterExists) {
     Write-Host "Cluster criado" 
 }
 
-# Corrigir kubeconfig: host.docker.internal nao resolve no Windows
-# Substitui pelo IP 127.0.0.1 com a porta atual do cluster
+# Corrigir kubeconfig: substitui o kubeconfig completo pelo do cluster atual
+# e troca host.docker.internal por 127.0.0.1 para resolver corretamente no Windows
 Write-Host ""
 Write-Host "Corrigindo kubeconfig"
 $kubeconfigPath = "$env:USERPROFILE\.kube\config"
-$apiPort = $null
+
+$newConfig = $null
 $retries = 0
-while (-not $apiPort -and $retries -lt 10) {
-    $apiPort = (docker ps --filter "name=k3d-guess-cluster-serverlb" --format "{{.Ports}}" |
-        Select-String -Pattern '0\.0\.0\.0:(\d+)->6443' |
-        ForEach-Object { $_.Matches[0].Groups[1].Value })
-    if (-not $apiPort) {
+while (-not $newConfig -and $retries -lt 10) {
+    $newConfig = k3d kubeconfig get guess-cluster 2>$null
+    if (-not $newConfig) {
         Start-Sleep -Seconds 2
         $retries++
     }
 }
 
-if ($apiPort) {
-    $content = Get-Content $kubeconfigPath -Raw
-    $content = $content -replace 'https://host\.docker\.internal:\d+', "https://127.0.0.1:$apiPort"
-    [System.IO.File]::WriteAllText($kubeconfigPath, $content)
-    Write-Host "Kubeconfig corrigido (porta $apiPort)" 
+if ($newConfig) {
+    $newConfigStr = $newConfig | Out-String
+    $portMatch = [regex]::Match($newConfigStr, 'https://host\.docker\.internal:(\d+)')
+    if ($portMatch.Success) {
+        $apiPort = $portMatch.Groups[1].Value
+        $newConfigStr = $newConfigStr -replace [regex]::Escape("https://host.docker.internal:$apiPort"), "https://127.0.0.1:$apiPort"
+    }
+    [System.IO.File]::WriteAllText($kubeconfigPath, $newConfigStr, [System.Text.Encoding]::UTF8)
+    $env:KUBECONFIG = $kubeconfigPath
+    Write-Host "Kubeconfig corrigido (porta $apiPort)"
 } else {
-    Write-Host "Não foi possível detectar a porta do cluster." 
+    Write-Host "Não foi possível obter o kubeconfig do cluster."
     exit 1
 }
 
@@ -77,7 +81,7 @@ Write-Host "Aguardando API do cluster"
 $ready = $false
 $retries = 0
 while (-not $ready -and $retries -lt 30) {
-    $result = kubectl get nodes 2>&1
+    $result = kubectl get nodes --request-timeout=5s 2>&1
     if ($result -match "Ready") {
         $ready = $true
     } else {

@@ -48,11 +48,18 @@ As credenciais de acesso ao banco foram configuradas por meio de um Secret do Ku
 
 ## Disponibilidade e monitoramento dos componentes
 
-Configurados probes para acompanhar a condição dos containers e permitir que o Kubernetes identifique quando um componente está pronto para receber requisições ou apresenta algum problema.
+Foram configurados probes para acompanhar a condição dos containers e permitir que o Kubernetes identifique quando um componente está pronto para receber requisições ou apresenta algum problema.
 
-No Frontend, foram utilizadas verificações HTTP para validar a disponibilidade da aplicação. No PostgreSQL, foi utilizado o comando `pg_isready` para verificar se o banco está aceitando conexões.
+No Frontend, foram utilizadas verificações HTTP (`readinessProbe` e `livenessProbe`) no caminho `/` para validar a disponibilidade da aplicação.
 
-Também configurei `requests` e `limits` de CPU e memória nos containers, para definir os recursos mínimos esperados e limitar o consumo de recursos no cluster.
+No Backend, as verificações HTTP apontam para o endpoint `/health` na porta 5000. A `readinessProbe` inicia após 10 segundos e a `livenessProbe` após 15 segundos, permitindo que o container tenha tempo de inicializar antes de receber tráfego.
+
+No PostgreSQL, foram configuradas três probes utilizando o comando `pg_isready`:
+- **startupProbe:** aguarda o banco inicializar completamente antes de as demais verificações começarem (até 150 segundos).
+- **readinessProbe:** verifica se o banco está pronto para aceitar conexões.
+- **livenessProbe:** verifica continuamente se o banco está saudável e reinicia o container em caso de falha consecutiva.
+
+Também foram definidos `requests` e `limits` de CPU e memória nos containers, para definir os recursos mínimos esperados e limitar o consumo de recursos no cluster.
 
 ## Escalabilidade do Backend
 
@@ -85,7 +92,7 @@ Também foram incluídas verificações para aguardar a disponibilidade dos comp
 Essa abordagem torna o processo mais simples e reproduzível, reduzindo a necessidade de executar manualmente vários comandos para colocar a aplicação em funcionamento.
 
 
---
+---
 
 ## 🛠️ Pré-requisitos
 
@@ -188,16 +195,10 @@ curl http://localhost:30500/health
 
 ### kubectl não conecta ao cluster (Windows)
 
-O k3d no Windows registra o endereço `host.docker.internal` no kubeconfig, que pode não resolver corretamente. Os scripts de deploy corrigem isso automaticamente substituindo por `127.0.0.1`. Se precisar corrigir manualmente:
+O k3d no Windows registra o endereço `host.docker.internal` no kubeconfig, que pode não resolver corretamente. Os scripts de deploy corrigem isso automaticamente. Se precisar corrigir manualmente, use o comando abaixo — ele substitui o kubeconfig inteiro, incluindo o certificado do cluster atual:
 
 ```powershell
-$port = (docker ps --filter "name=k3d-guess-cluster-serverlb" --format "{{.Ports}}" |
-    Select-String '0\.0\.0\.0:(\d+)->6443' |
-    ForEach-Object { $_.Matches[0].Groups[1].Value })
-
-$cfg = Get-Content "$env:USERPROFILE\.kube\config" -Raw
-$cfg = $cfg -replace 'https://host\.docker\.internal:\d+', "https://127.0.0.1:$port"
-[System.IO.File]::WriteAllText("$env:USERPROFILE\.kube\config", $cfg)
+k3d kubeconfig get guess-cluster | Out-String | ForEach-Object { $_ -replace 'https://host\.docker\.internal:(\d+)', 'https://127.0.0.1:$1' } | Set-Content "$env:USERPROFILE\.kube\config" -Encoding UTF8
 ```
 
 ### Pods não iniciam
@@ -218,6 +219,20 @@ kubectl delete pod -l app=postgres -n guess-game
 
 ```bash
 kubectl rollout restart deployment/frontend -n guess-game
+```
+
+### HPA com `cpu: <unknown>`
+
+Após o deploy, o HPA pode exibir `cpu: <unknown>` por alguns minutos. Isso acontece porque o metrics-server do K3D ainda está inicializando. Aguarde e verifique novamente:
+
+```bash
+kubectl get hpa -n guess-game
+```
+
+Se continuar indefinidamente, verifique se o metrics-server está rodando:
+
+```bash
+kubectl get pods -n kube-system | grep metrics-server
 ```
 
 ---
