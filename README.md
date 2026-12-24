@@ -73,11 +73,11 @@ Dessa forma, quando a demanda aumentar, o Kubernetes poderá aumentar a quantida
 
 As imagens utilizadas pela aplicação foram disponibilizadas no Docker Hub, conforme solicitado na atividade:
 
-| Imagem | Tag |
-|---|---|
-| `adrianamsviana1/guess-backend` | `latest` |
-| `adrianamsviana1/guess-frontend` | `latest` |
-| `postgres` | `15-alpine` |
+| Imagem | Tag | Link |
+|---|---|---|
+| `adrianamsviana1/guess-backend` | `latest` | [hub.docker.com/r/adrianamsviana1/guess-backend](https://hub.docker.com/r/adrianamsviana1/guess-backend) |
+| `adrianamsviana1/guess-frontend` | `latest` | [hub.docker.com/r/adrianamsviana1/guess-frontend](https://hub.docker.com/r/adrianamsviana1/guess-frontend) |
+| `postgres` | `15-alpine` | [hub.docker.com/_/postgres](https://hub.docker.com/_/postgres) |
 
 Dessa maneira, a implantação pode ser realizada diretamente a partir das imagens publicadas, sem a necessidade de reconstruí-las durante a execução do projeto.
 
